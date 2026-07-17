@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CodeCartographer</title>
+<style>
+  :root {
+    --bg:#0f1117; --panel:#171a23; --panel2:#1f2430; --border:#2a3040;
+    --fg:#e6e9ef; --muted:#9aa4b2; --accent:#6ea8fe; --accent2:#7ee787;
+    --warn:#f0883e; --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--fg); }
+  header { padding:14px 20px; border-bottom:1px solid var(--border);
+           display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { color:var(--muted); font-size:13px; }
+  header a { color:var(--accent); font-size:13px; margin-left:auto; text-decoration:none; }
+  .wrap { display:grid; grid-template-columns:1fr 360px; gap:16px; padding:16px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em;
+              color:var(--muted); margin:0 0 10px; }
+  input, textarea, select, button {
+    background:var(--panel2); color:var(--fg); border:1px solid var(--border);
+    border-radius:8px; padding:9px 11px; font-size:14px; font-family:inherit; }
+  textarea { width:100%; resize:vertical; min-height:64px; }
+  button { cursor:pointer; background:var(--accent); color:#08111f; font-weight:600; border:none; }
+  button.secondary { background:var(--panel2); color:var(--fg); border:1px solid var(--border); font-weight:500; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > input { flex:1; }
+  .muted { color:var(--muted); font-size:13px; }
+  #answer { white-space:pre-wrap; line-height:1.55; margin-top:12px; min-height:40px; }
+  .cite { display:inline-block; background:rgba(110,168,254,.15); color:var(--accent);
+          border:1px solid rgba(110,168,254,.35); border-radius:6px; padding:1px 7px;
+          font:12px/1.6 var(--mono); cursor:pointer; margin:2px 3px; }
+  .cite:hover { background:rgba(110,168,254,.3); }
+  pre { background:#0b0e14; border:1px solid var(--border); border-radius:8px;
+        padding:12px; overflow:auto; font:12.5px/1.5 var(--mono); }
+  .trace-step { border-left:2px solid var(--border); padding:4px 10px; margin:4px 0; font-size:13px; }
+  .trace-step .k { color:var(--accent2); font-weight:600; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px;
+           background:var(--panel2); border:1px solid var(--border); margin-right:6px; }
+  .stat { display:flex; justify-content:space-between; font-size:13px; padding:2px 0; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none;
+           align-items:center; justify-content:center; z-index:10; }
+  #modal .box { background:var(--panel); border:1px solid var(--border); border-radius:10px;
+                max-width:820px; width:90%; max-height:80vh; overflow:auto; padding:16px; }
+  #modal h3 { margin:0 0 8px; font:13px var(--mono); color:var(--accent); }
+  .close { float:right; cursor:pointer; color:var(--muted); }
+  .ok { color:var(--accent2); } .warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺️ CodeCartographer</h1>
+  <span class="sub">citation-grounded codebase Q&amp;A</span>
+  <a href="/metrics" target="_blank">/metrics</a>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="panel">
+      <h2>1 · Ingest a repository</h2>
+      <div class="row">
+        <input id="source" placeholder="https://github.com/pallets/flask  (or a local path)" />
+        <select id="mode"><option value="git">git</option><option value="local">local</option></select>
+        <button id="ingestBtn">Ingest</button>
+      </div>
+      <div id="ingestStatus" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>2 · Ask a question</h2>
+      <textarea id="question" placeholder="How does request routing work and where are URL rules matched?"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="askBtn">Ask</button>
+        <span id="askState" class="muted"></span>
+      </div>
+      <div id="answer"></div>
+      <div id="citations" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Agent trace</h2>
+      <div id="trace" class="muted">Ask something to see the plan → retrieve → reflect trace.</div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Symbol graph explorer</h2>
+      <div class="row">
+        <input id="symId" placeholder="app.py::Service.run" />
+        <button class="secondary" id="symBtn">Look up</button>
+      </div>
+      <div id="symOut" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Onboarding path</h2>
+      <div class="row">
+        <input id="role" placeholder="new backend dev" />
+        <button class="secondary" id="onboardBtn">Generate</button>
+      </div>
+      <div id="onboardOut" class="muted" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal"><div class="box"><span class="close" onclick="closeModal()">✕ close</span>
+  <h3 id="modalTitle"></h3><pre id="modalBody"></pre></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+$("ingestBtn").onclick = async () => {
+  const source = $("source").value.trim(); if(!source) return;
+  $("ingestBtn").disabled = true;
+  $("ingestStatus").textContent = "starting…";
+  try {
+    const r = await fetch("/ingest", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({source, mode: $("mode").value})});
+    const job = await r.json();
+    poll(job.id);
+  } catch(e){ $("ingestStatus").innerHTML = '<span class="warn">'+esc(String(e))+'</span>'; $("ingestBtn").disabled=false; }
+};
+async function poll(id){
+  const r = await fetch("/ingest/"+id); const s = await r.json();
+  const st = s.stats||{};
+  $("ingestStatus").innerHTML = `status: <b>${s.status}</b> · files ${st.files_kept??"-"} · chunks ${st.chunks??"-"} · symbols ${st.symbols??"-"} · embedded ${st.embedded_chunks??"-"}`;
+  if(s.status==="running"||s.status==="queued"){ setTimeout(()=>poll(id), 700); }
+  else { $("ingestBtn").disabled=false; if(s.status==="error") $("ingestStatus").innerHTML='<span class="warn">error: '+esc(st.error||"")+'</span>'; }
+}
+
+$("askBtn").onclick = async () => {
+  const q = $("question").value.trim(); if(!q) return;
+  $("askBtn").disabled = true; $("askState").textContent = "thinking…";
+  $("answer").textContent = ""; $("citations").innerHTML = ""; $("trace").innerHTML = "";
+  try {
+    const resp = await fetch("/ask", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({question:q})});
+    if(!resp.ok){ $("answer").innerHTML = '<span class="warn">'+esc(await resp.text())+'</span>'; return; }
+    const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf="";
+    while(true){
+      const {value, done} = await reader.read(); if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let idx;
+      while((idx = buf.indexOf("\n\n")) >= 0){
+        const raw = buf.slice(0, idx); buf = buf.slice(idx+2);
+        handleEvent(raw);
+      }
+    }
+  } catch(e){ $("answer").innerHTML = '<span class="warn">'+esc(String(e))+'</span>'; }
+  finally { $("askBtn").disabled=false; $("askState").textContent=""; }
+};
+function handleEvent(raw){
+  let ev="message", data="";
+  raw.split("\n").forEach(l=>{ if(l.startsWith("event:")) ev=l.slice(6).trim();
+    else if(l.startsWith("data:")) data += l.slice(5).trim(); });
+  if(!data) return; let payload; try{ payload=JSON.parse(data); }catch{ return; }
+  if(ev==="token") $("answer").textContent += payload.text;
+  else if(ev==="citations") renderCitations(payload);
+  else if(ev==="trace") renderTrace(payload);
+}
+function renderCitations(p){
+  const el = $("citations");
+  if(!p.citations || !p.citations.length){ el.innerHTML = '<span class="muted">No citations.</span>'; }
+  else {
+    el.innerHTML = '<span class="muted">Sources: </span>' + p.citations.map(c =>
+      `<span class="cite" onclick="openSource('${esc(c.file)}',${c.start_line},${c.end_line})">${esc(c.label)}</span>`).join("");
+  }
+  if(p.dropped && p.dropped.length)
+    el.innerHTML += `<div class="muted" style="margin-top:6px">⚠ dropped ${p.dropped.length} ungrounded citation(s)</div>`;
+}
+function renderTrace(p){
+  const a = p.generation && p.generation.agent || {};
+  const suff = p.sufficient ? '<span class="ok">sufficient</span>' : '<span class="warn">insufficient</span>';
+  let h = `<div><span class="badge">${esc(a.query_type||"?")}</span>
+           <span class="badge">hops ${a.hops??0}/${a.hop_budget??0}</span>
+           <span class="badge">stop: ${esc(a.stop_reason||"?")}</span> ${suff}</div>`;
+  (a.steps||[]).forEach(s => h += `<div class="trace-step"><span class="k">${esc(s.kind)}</span> ${esc(s.query)}
+     <span class="muted">- +${s.new} new / ${s.retrieved} retrieved</span></div>`);
+  if(p.generation && p.generation.tokens) h += `<div class="muted" style="margin-top:6px">tokens: ${p.generation.tokens.total_tokens||0}</div>`;
+  $("trace").innerHTML = h;
+}
+
+async function openSource(file, start, end){
+  const r = await fetch(`/source?file=${encodeURIComponent(file)}&start=${start}&end=${end}`);
+  if(!r.ok){ return; } const s = await r.json();
+  $("modalTitle").textContent = `${file}:${s.start}-${s.end}`;
+  $("modalBody").textContent = s.lines.map((l,i)=>String(s.start+i).padStart(4)+"  "+l).join("\n");
+  $("modal").style.display = "flex";
+}
+function closeModal(){ $("modal").style.display="none"; }
+
+$("symBtn").onclick = async () => {
+  const id = $("symId").value.trim(); if(!id) return;
+  const r = await fetch("/symbol/"+encodeURIComponent(id));
+  if(!r.ok){ $("symOut").innerHTML = '<span class="warn">not found</span>'; return; }
+  const s = await r.json();
+  const list = (arr,label) => arr.length ? `<div class="muted" style="margin-top:6px">${label}:</div>`+
+    arr.map(n=>`<span class="cite" onclick="openSource('${esc(n.file)}',${n.start_line},${n.end_line})">${esc(n.name)}</span>`).join("") : "";
+  $("symOut").innerHTML = `<div><b>${esc(s.symbol.name)}</b> <span class="muted">(${esc(s.symbol.kind)}) ${esc(s.symbol.file)}:${s.symbol.start_line}</span></div>`
+    + list(s.defines,"defines") + list(s.calls,"calls");
+};
+
+$("onboardBtn").onclick = async () => {
+  const role = $("role").value.trim() || "new contributor";
+  const r = await fetch("/onboard", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({role_or_goal:role})});
+  if(!r.ok){ $("onboardOut").innerHTML = '<span class="warn">'+esc(await r.text())+'</span>'; return; }
+  const p = await r.json();
+  $("onboardOut").innerHTML = (p.steps||[]).map(s =>
+    `<div class="trace-step"><b>${s.order+1}.</b> <span class="cite" onclick="openSource('${esc(s.citation.split(':')[0])}',${s.citation.split(':')[1].split('-')[0]},${s.citation.split(':')[1].split('-')[1]})">${esc(s.name)}</span>
+     <div class="muted">${esc(s.why)}</div></div>`).join("") || '<span class="muted">'+esc(p.note)+'</span>';
+};
+</script>
+</body>
+</html>
